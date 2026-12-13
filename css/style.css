@@ -1840,3 +1840,33 @@ body {
   transform: translateY(-3px);
   border-color: #10B981;
 }
+
+/* پیام بازخورد جورچین (ترتیب اشتباه) */
+.builder-feedback {
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #D97706;
+  background: #FEF3C7;
+  border: 3px dashed #F59E0B;
+  border-radius: var(--border-radius-md);
+  padding: 10px 18px;
+  margin: 6px auto 14px;
+  max-width: 320px;
+}
+
+/* خانه پرشده حرف گم‌شده */
+.missing-slot.filled-correct {
+  background: linear-gradient(180deg, #34D399 0%, #059669 100%);
+  color: white;
+  border-color: #047857;
+}
+
+/* دکمه‌های غیرفعال وقتی کلمه‌ای فعال نیست */
+.tool-circle-btn:disabled,
+.next-action-btn:disabled,
+.missing-option-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
