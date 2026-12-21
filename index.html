@@ -14,9 +14,12 @@
   <meta name="apple-mobile-web-app-title" content="کلمه‌ساز اول">
   <meta name="mobile-web-app-capable" content="yes">
   
-  <link rel="stylesheet" href="css/style.css?v=3.0">
+  <link rel="stylesheet" href="css/style.css?v=4.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
   <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%234361EE'/><text x='50%' y='65%' font-size='55' text-anchor='middle'>🎒</text></svg>">
+  
+  <!-- سیستم حفاظت از مالکیت فکری و قفل دامنه -->
+  <script src="js/security.js?v=4.0"></script>
 </head>
 <body>
 
@@ -150,9 +153,6 @@
             <!-- اسلات‌ها توسط جاوااسکریپت ساخته می‌شوند -->
           </div>
         </div>
-
-        <!-- پیام بازخورد ترتیب اشتباه -->
-        <div id="builder-feedback" class="builder-feedback hidden" role="status"></div>
 
         <!-- پیام موفقیت و جشن -->
         <div id="celebration-banner" class="celebration-box hidden">
@@ -316,6 +316,18 @@
 
     </div> <!-- پایان بخش ۲: ریاضی -->
 
+    <!-- فوتر رسمی کپی‌رایت و مالکیت اثر -->
+    <footer class="app-footer">
+      <div class="footer-copy-text">
+        <span>© ۱۴۰۳–۱۴۰۵ مدرسه هوشمند اول دبستان (فارسی و ریاضی)</span>
+        <span class="sep">•</span>
+        <span>آموزش رایگان برای دانش‌آموزان و آموزگاران</span>
+      </div>
+      <div class="footer-license-badge">
+        <span>⚖️ هرگونه استفاده تجاری یا فروش پیگرد قانونی دارد (مجوز CC BY-NC 4.0)</span>
+      </div>
+    </footer>
+
   </div>
 
   <!-- ========================================== -->
@@ -349,7 +361,7 @@
         <div>
           <div class="settings-section-title">
             <span>🟢</span>
-            <span>نشانه‌های ۱ (درس ۱ تا ۱۶):</span>
+            <span>نشانه‌های ۱ (درس ۱ تا ۱۵ — شامل یـ ی، وِ استثنا و خوا):</span>
           </div>
           <div id="letters-group-1" class="letters-grid">
             <!-- چیپ‌های نشانه‌ها -->
@@ -360,7 +372,7 @@
         <div>
           <div class="settings-section-title">
             <span>🟣</span>
-            <span>نشانه‌های ۲ (درس ۱۷ به بعد - نشانه‌های چندشکلی):</span>
+            <span>نشانه‌های ۲ (درس ۱۶ تا ۲۲ — تشدید تا ظ):</span>
           </div>
           <div id="letters-group-2" class="letters-grid">
             <!-- چیپ‌های نشانه‌های ۲ -->
@@ -395,12 +407,12 @@
   </div>
 
   <!-- اسکریپت‌ها با برچسب نسخه جدید جهت جلوگیری از کش مرورگر -->
-  <script src="js/words-db.js?v=3.0"></script>
-  <script src="js/math-db.js?v=3.0"></script>
-  <script src="js/sound-engine.js?v=3.0"></script>
-  <script src="js/confetti.js?v=3.0"></script>
-  <script src="js/app.js?v=3.0"></script>
-  <script src="js/math-engine.js?v=3.0"></script>
+  <script src="js/words-db.js?v=4.0"></script>
+  <script src="js/math-db.js?v=4.0"></script>
+  <script src="js/sound-engine.js?v=4.0"></script>
+  <script src="js/confetti.js?v=4.0"></script>
+  <script src="js/app.js?v=4.0"></script>
+  <script src="js/math-engine.js?v=4.0"></script>
 
   <!-- کنترل سوئیچر دروس (فارسی / ریاضی) -->
   <script>

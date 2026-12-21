@@ -1,11 +1,12 @@
 /**
  * Service Worker برای اجرای کاملاً آفلاین و نصب PWA روی موبایل
  */
-const CACHE_NAME = 'grade1-learning-v4';
+const CACHE_NAME = 'grade1-learning-v6';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './css/style.css',
+  './js/security.js',
   './js/words-db.js',
   './js/math-db.js',
   './js/sound-engine.js',
