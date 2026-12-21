@@ -24,11 +24,6 @@ class WordGameApp {
 
     // وضعیت کارگاه آزاد
     this.sandboxTiles = [];
-    this.sandboxAwardedWord = null; // آخرین کلمه‌ای که در کارگاه امتیاز گرفته
-
-    // قفل دور جورچین بعد از حل درست و پرچم استفاده از راهنما
-    this.builderSolved = false;
-    this.hintUsed = false;
 
     this.init();
   }
@@ -91,37 +86,6 @@ class WordGameApp {
     return n.toString().replace(/\d/g, x => farsiDigits[x]);
   }
 
-  // حروفی که به حرف بعدی نمی‌چسبند (فقط از سمت راست اتصال می‌گیرند)
-  isNonForwardJoining(ch) {
-    return 'اآدذرزژوؤةىأإ'.includes(ch);
-  }
-
-  // نمایش یک نشانه با شکل درست (اول/وسط/آخر) بر اساس همسایه‌های چیده‌شده
-  // با افزودن ZWJ در سمتی که اتصال وجود دارد؛ نشانه‌های مخزن جدا می‌مانند
-  shapedTile(chars, index) {
-    const char = chars[index];
-    if (!char) return '';
-    const ZWJ = '\u200D';
-    const prev = index > 0 ? chars[index - 1] : null;
-    const next = index < chars.length - 1 ? chars[index + 1] : null;
-    const connectPrev = !!prev && !this.isNonForwardJoining(prev[prev.length - 1]);
-    const connectNext = !!next && !this.isNonForwardJoining(char[char.length - 1]);
-    return (connectPrev ? ZWJ : '') + char + (connectNext ? ZWJ : '');
-  }
-
-  // پیام بازخورد جورچین (مثلاً ترتیب اشتباه)
-  showBuilderFeedback(text) {
-    const el = document.getElementById('builder-feedback');
-    if (!el) return;
-    el.textContent = text;
-    el.classList.remove('hidden');
-  }
-
-  hideBuilderFeedback() {
-    const el = document.getElementById('builder-feedback');
-    if (el) el.classList.add('hidden');
-  }
-
   // تولید دکمه‌های پیش‌تنظیم درس‌های کتاب فارسی
   renderCurriculumPresets() {
     const container = document.getElementById('lesson-presets-container');
@@ -129,18 +93,24 @@ class WordGameApp {
 
     const quickPresets = [
       { label: "درس ۱ (آ، ب)", maxLesson: 1 },
-      { label: "تا درس ۲ (د)", maxLesson: 2 },
+      { label: "تا درس ۲ (اَ، د)", maxLesson: 2 },
       { label: "تا درس ۳ (م، س)", maxLesson: 3 },
       { label: "تا درس ۴ (او، ت)", maxLesson: 4 },
-      { label: "تا درس ۵ (ر)", maxLesson: 5 },
-      { label: "تا درس ۶ (ن، ای)", maxLesson: 6 },
-      { label: "تا درس ۷ (ز، اِ)", maxLesson: 7 },
-      { label: "تا درس ۸ (ش، ی)", maxLesson: 8 },
-      { label: "تا درس ۱۰ (ک، و)", maxLesson: 10 },
-      { label: "تا درس ۱۲ (ف، خ)", maxLesson: 12 },
-      { label: "تا درس ۱۵ (چ، هـ)", maxLesson: 15 },
-      { label: "کل نشانه‌های ۱ (تا ژ)", maxLesson: 16 },
-      { label: "تمام نشانه‌ها (۱ و ۲)", maxLesson: 20 }
+      { label: "تا درس ۵ (ر، ن)", maxLesson: 5 },
+      { label: "تا درس ۶ (ای، ز)", maxLesson: 6 },
+      { label: "تا درس ۷ (اِ، ش)", maxLesson: 7 },
+      { label: "تا درس ۸ (ی، اُ)", maxLesson: 8 },
+      { label: "تا درس ۹ (ک، و)", maxLesson: 9 },
+      { label: "تا درس ۱۰ (پ، گ)", maxLesson: 10 },
+      { label: "تا درس ۱۱ (ف، خ)", maxLesson: 11 },
+      { label: "تا درس ۱۲ (ق، ل)", maxLesson: 12 },
+      { label: "تا درس ۱۳ (ج، وِ استثنا)", maxLesson: 13 },
+      { label: "تا درس ۱۴ (هـ، چ)", maxLesson: 14 },
+      { label: "کل نشانه‌های ۱ (تا ۱۵: ژ، خوا)", maxLesson: 15 },
+      { label: "تا درس ۱۶ (تشدید)", maxLesson: 16 },
+      { label: "تا درس ۱۸ (ص، ذ، ع، ث)", maxLesson: 18 },
+      { label: "تا درس ۲۰ (ح، ض، ط)", maxLesson: 20 },
+      { label: "تمام ۲۲ درس (تا غ، ظ)", maxLesson: 22 }
     ];
 
     container.innerHTML = quickPresets.map(preset => `
@@ -223,17 +193,9 @@ class WordGameApp {
 
   // محاسبه کلماتی که با حروف انتخاب‌شده قابل ساخت هستند
   updateAvailableWords() {
-    // سقف درس بر اساس بالاترین درس نشانه‌های انتخاب‌شده؛
-    // تا کلمه‌های درس‌های بالاتر (مثل دریا و سایه در درس ۸ که
-    // نشانه‌هایشان زودتر آموخته شده) زودتر از موعد وارد بازی نشوند
-    const maxSelectedLesson = ALL_LETTERS
-      .filter(l => this.selectedLetterIds.has(l.id))
-      .reduce((max, l) => Math.max(max, l.lesson), 0);
-
     this.availableWords = WORDS_DATABASE.filter(w => {
       // آیا تمام نشانه‌های مورد نیاز این کلمه در نشانه‌های فعال دانش‌آموز وجود دارد؟
-      return w.lesson <= maxSelectedLesson &&
-        w.reqLetters.every(req => this.selectedLetterIds.has(req));
+      return w.reqLetters.every(req => this.selectedLetterIds.has(req));
     });
 
     // به‌روزرسانی برچسب‌ها در رابط کاربری
@@ -259,13 +221,6 @@ class WordGameApp {
         warningEl.classList.add('hidden');
       }
     }
-
-    // وقتی کلمه‌ای فعال نیست، دکمه‌های بازی غیرفعال شوند تا دکمه مرده نماند
-    const noWords = this.availableWords.length === 0;
-    ['hint-btn', 'reset-word-btn', 'speak-btn', 'next-word-btn'].forEach(id => {
-      const btn = document.getElementById(id);
-      if (btn) btn.disabled = noWords;
-    });
 
     this.renderNotebook();
   }
@@ -465,9 +420,7 @@ class WordGameApp {
       activePanel.classList.remove('hidden');
     }
 
-    if (this.availableWords.length === 0 && (mode === 'builder' || mode === 'missing')) {
-      this.clearStaleRound();
-    } else if (mode === 'builder') {
+    if (mode === 'builder') {
       this.initBuilderRound();
     } else if (mode === 'missing') {
       this.initMissingRound();
@@ -479,47 +432,13 @@ class WordGameApp {
   }
 
   startNewRound() {
-    if (this.availableWords.length === 0) {
-      this.clearStaleRound();
-      return;
-    }
+    if (this.availableWords.length === 0) return;
 
     if (this.currentMode === 'builder') {
       this.initBuilderRound();
     } else if (this.currentMode === 'missing') {
       this.initMissingRound();
     }
-  }
-
-  // پاک کردن کلمه قبلی وقتی هیچ کلمه‌ای فعال نیست تا قابل بازی نماند
-  clearStaleRound() {
-    this.currentWord = null;
-    this.placedTiles = [];
-    this.remainingTiles = [];
-    this.builderSolved = false;
-    this.hintUsed = false;
-    this.missingGame = { word: null, missingIndex: 0, options: [], solved: false, filled: false };
-
-    const emojiEl = document.getElementById('target-emoji');
-    const hintEl = document.getElementById('target-hint');
-    const lessonEl = document.getElementById('target-lesson-tag');
-    if (emojiEl) emojiEl.textContent = '💡';
-    if (hintEl) hintEl.textContent = 'اول نشانه‌ها را انتخاب کن!';
-    if (lessonEl) lessonEl.textContent = '';
-
-    const slotsContainer = document.getElementById('word-slots-container');
-    if (slotsContainer) slotsContainer.innerHTML = '';
-    const poolContainer = document.getElementById('letter-pool-container');
-    if (poolContainer) poolContainer.innerHTML = '';
-    const breakdown = document.getElementById('word-breakdown-container');
-    if (breakdown) breakdown.innerHTML = '';
-    const missingContainer = document.getElementById('missing-game-container');
-    if (missingContainer) {
-      missingContainer.innerHTML = '<div class="missing-card"><div class="missing-hint-text">اول نشانه‌ها را انتخاب کن! 💡</div></div>';
-    }
-
-    this.hideCelebration();
-    this.hideBuilderFeedback();
   }
 
   // --- حالت ۱: جورچین کلمه‌سازی (Builder) ---
@@ -547,9 +466,6 @@ class WordGameApp {
     }
 
     this.remainingTiles = shuffled;
-    this.builderSolved = false;
-    this.hintUsed = false;
-    this.hideBuilderFeedback();
     this.renderBuilderUI();
     this.hideCelebration();
   }
@@ -569,12 +485,11 @@ class WordGameApp {
     // رندر خانه‌های کلمه (Slots)
     const slotsContainer = document.getElementById('word-slots-container');
     if (slotsContainer) {
-      const placedChars = this.placedTiles.map(t => t ? t.char : null);
       slotsContainer.innerHTML = this.placedTiles.map((tile, index) => {
         if (tile) {
           return `
             <div class="word-slot filled bounce-in" data-index="${index}" title="لمس کن تا برگردد">
-              <span class="slot-letter">${this.shapedTile(placedChars, index)}</span>
+              <span class="slot-letter">${tile.char}</span>
             </div>
           `;
         } else {
@@ -631,8 +546,6 @@ class WordGameApp {
   }
 
   placeTile(tileId) {
-    if (this.builderSolved || !this.currentWord) return;
-    this.hideBuilderFeedback();
     const tileIndex = this.remainingTiles.findIndex(t => t.id === tileId);
     if (tileIndex === -1) return;
 
@@ -653,8 +566,6 @@ class WordGameApp {
   }
 
   returnTileFromSlot(slotIndex) {
-    if (this.builderSolved) return;
-    this.hideBuilderFeedback();
     const tile = this.placedTiles[slotIndex];
     if (!tile) return;
 
@@ -666,8 +577,6 @@ class WordGameApp {
   }
 
   resetCurrentTiles() {
-    if (this.builderSolved || !this.currentWord) return;
-    this.hideBuilderFeedback();
     this.placedTiles.forEach(tile => {
       if (tile) this.remainingTiles.push(tile);
     });
@@ -677,21 +586,13 @@ class WordGameApp {
 
   // بررسی درستی کلمه در حالت جورچین
   checkBuilderWord() {
-    if (this.builderSolved || !this.currentWord) return;
     const constructedWord = this.placedTiles.map(t => t.char).join('');
     const targetWord = this.currentWord.tiles.join('');
 
     if (constructedWord === targetWord) {
-      // قفل دور تا امتیاز با برگرداندن حرف یا ریست دوباره گرفته نشود
-      this.builderSolved = true;
-      this.hideBuilderFeedback();
-      // با راهنما امتیاز کمتر است و زنجیره زیاد نمی‌شود
-      this.handleSuccess(this.currentWord, this.hintUsed
-        ? { points: 5, countStreak: false }
-        : { points: 15, countStreak: true });
+      this.handleSuccess(this.currentWord);
     } else {
       window.soundEngine.playSoftError();
-      this.showBuilderFeedback('دوباره تلاش کن 🌿');
       const slotsContainer = document.getElementById('word-slots-container');
       if (slotsContainer) {
         slotsContainer.classList.add('shake');
@@ -702,8 +603,7 @@ class WordGameApp {
 
   // کمک جادویی (راهنما)
   giveHint() {
-    if (!this.currentWord || this.builderSolved) return;
-    this.hideBuilderFeedback();
+    if (!this.currentWord) return;
 
     let targetIndex = -1;
     for (let i = 0; i < this.currentWord.tiles.length; i++) {
@@ -726,7 +626,6 @@ class WordGameApp {
     if (matchIndex !== -1) {
       const [tile] = this.remainingTiles.splice(matchIndex, 1);
       this.placedTiles[targetIndex] = tile;
-      this.hintUsed = true;
       window.soundEngine.playHint();
       this.renderBuilderUI();
 
@@ -774,11 +673,17 @@ class WordGameApp {
     const correctLetter = word.tiles[missingIdx];
 
     const options = [correctLetter];
-    const otherLetters = ALL_LETTERS
-      .map(l => l.id)
-      .filter(l => l !== correctLetter && this.selectedLetterIds.has(l));
+    const candidateTiles = new Set();
+    ALL_LETTERS.forEach(l => {
+      if (this.selectedLetterIds.has(l.id)) {
+        const chars = Array.isArray(l.tileChars) ? l.tileChars : [l.id];
+        chars.forEach(ch => {
+          if (ch && ch !== correctLetter) candidateTiles.add(ch);
+        });
+      }
+    });
 
-    const shuffledOthers = [...otherLetters].sort(() => Math.random() - 0.5);
+    const shuffledOthers = [...candidateTiles].sort(() => Math.random() - 0.5);
     while (options.length < 4 && shuffledOthers.length > 0) {
       options.push(shuffledOthers.pop());
     }
@@ -789,9 +694,7 @@ class WordGameApp {
       word: word,
       missingIndex: missingIdx,
       correctLetter: correctLetter,
-      options: options,
-      solved: false,
-      filled: false
+      options: options
     };
 
     this.renderMissingUI();
@@ -804,17 +707,15 @@ class WordGameApp {
     const { word, missingIndex, options } = this.missingGame;
 
     const tilesHtml = word.tiles.map((char, idx) => {
-      if (idx === missingIndex && !this.missingGame.filled) {
+      if (idx === missingIndex) {
         return `<div class="missing-slot empty-question">؟</div>`;
-      } else if (idx === missingIndex) {
-        return `<div class="missing-slot visible filled-correct pop-in">${this.shapedTile(word.tiles, idx)}</div>`;
       } else {
-        return `<div class="missing-slot visible">${this.shapedTile(word.tiles, idx)}</div>`;
+        return `<div class="missing-slot visible">${char}</div>`;
       }
     }).join('');
 
     const optionsHtml = options.map(opt => `
-      <button class="missing-option-btn pop-in" data-char="${opt}" ${this.missingGame.solved ? 'disabled' : ''}>
+      <button class="missing-option-btn pop-in" data-char="${opt}">
         ${opt}
       </button>
     `).join('');
@@ -838,13 +739,8 @@ class WordGameApp {
   }
 
   checkMissingChoice(chosen, btnElement) {
-    if (this.missingGame.solved || !this.missingGame.word) return;
     if (chosen === this.missingGame.correctLetter) {
-      this.missingGame.solved = true;
-      this.missingGame.filled = true;
       btnElement.classList.add('correct');
-      // خانه ؟ با حرف درست پر شود تا کودک کلمه کامل را ببیند
-      this.renderMissingUI();
       window.soundEngine.playSuccess();
       window.confetti.burst(window.innerWidth / 2, window.innerHeight / 2, 45);
 
@@ -854,12 +750,8 @@ class WordGameApp {
       this.saveState();
       this.updateStatsUI();
 
-      const solvedGame = this.missingGame;
       setTimeout(() => {
-        // اگر در این فاصله دور عوض شده، دور تازه را به هم نزن
-        if (this.missingGame === solvedGame && this.currentMode === 'missing') {
-          this.initMissingRound();
-        }
+        this.initMissingRound();
       }, 1200);
     } else {
       btnElement.classList.add('wrong');
@@ -887,7 +779,7 @@ class WordGameApp {
     } else {
       workbench.innerHTML = this.sandboxTiles.map((char, index) => `
         <div class="sandbox-placed-tile pop-in" data-index="${index}" title="لمس کن تا برداشته شود">
-          ${this.shapedTile(this.sandboxTiles, index)}
+          ${char}
         </div>
       `).join('');
 
@@ -895,34 +787,36 @@ class WordGameApp {
         t.addEventListener('click', () => {
           const idx = parseInt(t.dataset.index, 10);
           this.sandboxTiles.splice(idx, 1);
-          this.sandboxAwardedWord = null;
           window.soundEngine.playPop(360);
           this.renderSandboxUI();
         });
       });
     }
 
-    const activeLetters = ALL_LETTERS.filter(l => this.selectedLetterIds.has(l.id));
-    shelf.innerHTML = activeLetters.map(letter => `
-      <button class="shelf-letter-btn pop-in" data-id="${letter.id}">
-        <span class="shelf-char">${letter.id}</span>
-        <span class="shelf-forms">${letter.display}</span>
+    const shelfItems = [];
+    const seenTiles = new Set();
+    ALL_LETTERS.forEach(letter => {
+      if (!this.selectedLetterIds.has(letter.id)) return;
+      const chars = Array.isArray(letter.tileChars) ? letter.tileChars : [letter.id];
+      chars.forEach(ch => {
+        if (ch && !seenTiles.has(ch)) {
+          seenTiles.add(ch);
+          shelfItems.push({ char: ch, display: letter.display });
+        }
+      });
+    });
+
+    shelf.innerHTML = shelfItems.map(item => `
+      <button class="shelf-letter-btn pop-in" data-id="${item.char}">
+        <span class="shelf-char">${item.char}</span>
+        <span class="shelf-forms">${item.display}</span>
       </button>
     `).join('');
 
     shelf.querySelectorAll('.shelf-letter-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.id;
-        // آ/او/ای فقط اول کلمه به این شکل‌اند؛ غیر اول: ا/و/ی
-        // تا مثلاً «با» هم ساخته شود
-        let char = id;
-        if (this.sandboxTiles.length > 0) {
-          if (id === 'آ') char = 'ا';
-          else if (id === 'او') char = 'و';
-          else if (id === 'ای') char = 'ی';
-        }
-        this.sandboxTiles.push(char);
-        this.sandboxAwardedWord = null;
+        this.sandboxTiles.push(id);
         window.soundEngine.playSnap();
         this.renderSandboxUI();
       });
@@ -930,15 +824,7 @@ class WordGameApp {
   }
 
   checkSandboxWord() {
-    // یکدست‌سازی: آ/او/ای غیر اول به ا/و/ی تبدیل شوند تا با کلمه‌ها جور شوند
-    const normalizedTiles = this.sandboxTiles.map((char, i) => {
-      if (i === 0) return char;
-      if (char === 'آ') return 'ا';
-      if (char === 'او') return 'و';
-      if (char === 'ای') return 'ی';
-      return char;
-    });
-    const constructed = normalizedTiles.join('');
+    const constructed = this.sandboxTiles.join('');
     const statusEl = document.getElementById('sandbox-result-message');
     if (!statusEl) return;
 
@@ -953,18 +839,10 @@ class WordGameApp {
     if (match) {
       statusEl.textContent = `آفرین قهرمان! کلمه زیبای «${match.word}» ${match.emoji} ساخته شد!`;
       statusEl.className = "sandbox-msg success";
-      // برای همان کلمه ساخته‌شده فقط یک بار امتیاز داده شود
-      if (this.sandboxAwardedWord !== constructed) {
-        this.sandboxAwardedWord = constructed;
-        this.handleSuccess(match);
-      }
-      const awardedTiles = this.sandboxTiles.join('');
+      this.handleSuccess(match);
       setTimeout(() => {
-        // اگر کودک در این فاصله نشانه‌ها را عوض کرده، میز را خالی نکن
-        if (this.sandboxTiles.join('') === awardedTiles) {
-          this.sandboxTiles = [];
-          this.renderSandboxUI();
-        }
+        this.sandboxTiles = [];
+        this.renderSandboxUI();
       }, 1800);
     } else {
       statusEl.textContent = `کلمه «${constructed}» در کتاب اول دبستان پیدا نشد، دوباره امتحان کن!`;
@@ -975,7 +853,6 @@ class WordGameApp {
 
   clearSandbox() {
     this.sandboxTiles = [];
-    this.sandboxAwardedWord = null;
     const statusEl = document.getElementById('sandbox-result-message');
     if (statusEl) {
       statusEl.textContent = "";
@@ -992,10 +869,7 @@ class WordGameApp {
     if (!container) return;
 
     if (badgeCount) {
-      // فقط کلمه‌های کشف‌شده‌ای که در مجموعه فعال فعلی هستند شمرده شوند
-      const discoveredInAvailable = this.availableWords
-        .filter(w => this.discoveredWords.has(w.word)).length;
-      badgeCount.textContent = `${this.toPersianDigits(discoveredInAvailable)} از ${this.toPersianDigits(this.availableWords.length)}`;
+      badgeCount.textContent = `${this.toPersianDigits(this.discoveredWords.size)} از ${this.toPersianDigits(this.availableWords.length)}`;
     }
 
     if (this.discoveredWords.size === 0) {
@@ -1033,11 +907,9 @@ class WordGameApp {
   }
 
   // رسیدگی به پاسخ درست
-  handleSuccess(wordObj, options = {}) {
-    const points = options.points !== undefined ? options.points : 15;
-    const countStreak = options.countStreak !== undefined ? options.countStreak : true;
-    this.score += points;
-    if (countStreak) this.streak += 1;
+  handleSuccess(wordObj) {
+    this.score += 15;
+    this.streak += 1;
     this.discoveredWords.add(wordObj.word);
     this.saveState();
     this.updateStatsUI();
