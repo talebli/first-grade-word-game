@@ -86,6 +86,89 @@ class WordGameApp {
     return n.toString().replace(/\d/g, x => farsiDigits[x]);
   }
 
+  // =========================================================================
+  // موتور هوشمند تعیین شکل صحیح حروف فارسی (اول، وسط، آخر چسبان، آخر تنها)
+  // منطبق بر رسم‌الخط کتاب فارسی اول دبستان
+  // =========================================================================
+  shapeSingleTile(char, connectsPrev, connectsNext) {
+    // حروف چهارشکلی کتاب اول دبستان: هـ ـهـ ـه ه | عـ ـعـ ـع ع | غـ ـغـ ـغ غ
+    const FOUR_FORM = new Set(['ه', 'ع', 'غ']);
+    // حروف دوشکلی (غیرآخر با کشیده، آخر کامل)
+    const TWO_FORM = new Set([
+      'ب', 'پ', 'ت', 'ث', 'ج', 'چ', 'ح', 'خ',
+      'س', 'ش', 'ص', 'ض', 'ف', 'ق', 'ک', 'گ',
+      'ل', 'م', 'ن', 'ی'
+    ]);
+
+    if (char === 'ای') {
+      return connectsNext ? 'ایـ' : 'ای';
+    }
+    if (char === 'او') {
+      return 'او';
+    }
+    if (FOUR_FORM.has(char)) {
+      if (connectsPrev && connectsNext) return 'ـ' + char + 'ـ';
+      if (!connectsPrev && connectsNext) return char + 'ـ';
+      if (connectsPrev && !connectsNext) return 'ـ' + char;
+      return char;
+    }
+    if (TWO_FORM.has(char)) {
+      return connectsNext ? char + 'ـ' : char;
+    }
+    // حروف تک‌شکلی (آ، ا، د، ذ، ر، ز، ژ، و، ط، ظ)
+    return char;
+  }
+
+  // محاسبه آرایه شکل صحیح کارت‌های یک کلمه (با در نظر گرفتن نیم‌فاصله مثل لک‌لک و ذره‌بین)
+  getShapedTiles(tiles, fullWord = '') {
+    const LEFT_JOINERS = new Set([
+      'ب', 'پ', 'ت', 'ث', 'ج', 'چ', 'ح', 'خ',
+      'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ',
+      'ف', 'ق', 'ک', 'گ', 'ل', 'م', 'ن', 'ه', 'ی'
+    ]);
+
+    // تشخیص جای نیم‌فاصله یا فاصله در کلمات مرکب (مثل لک‌لک و ذره‌بین)
+    const breakAfter = new Array(tiles.length).fill(false);
+    if (fullWord) {
+      let cursor = 0;
+      for (let i = 0; i < tiles.length; i++) {
+        const t = tiles[i];
+        const foundAt = fullWord.indexOf(t, cursor);
+        if (foundAt !== -1) {
+          cursor = foundAt + t.length;
+          const nextCh = fullWord[cursor];
+          if (nextCh === '\u200c' || nextCh === ' ') {
+            breakAfter[i] = true;
+            cursor++;
+          }
+        }
+      }
+    }
+
+    return tiles.map((char, idx) => {
+      const hasPrev = idx > 0 && !breakAfter[idx - 1];
+      const hasNext = idx < tiles.length - 1 && !breakAfter[idx];
+
+      let prevJoins = false;
+      if (hasPrev) {
+        const prevTile = tiles[idx - 1];
+        const prevLastChar = prevTile[prevTile.length - 1];
+        prevJoins = LEFT_JOINERS.has(prevLastChar);
+      }
+
+      const lastChar = char[char.length - 1];
+      const selfJoinsLeft = LEFT_JOINERS.has(lastChar);
+      const connectsNext = hasNext && selfJoinsLeft;
+
+      return {
+        char: char,
+        display: this.shapeSingleTile(char, prevJoins, connectsNext),
+        connectsPrev: prevJoins,
+        connectsNext: connectsNext
+      };
+    });
+  }
+
   // تولید دکمه‌های پیش‌تنظیم درس‌های کتاب فارسی
   renderCurriculumPresets() {
     const container = document.getElementById('lesson-presets-container');
@@ -392,9 +475,17 @@ class WordGameApp {
             this.startNewRound();
           }
         } else {
-          // تطبیق کلید فشرده شده با حروف مخزن
+          // تطبیق کلید فشرده شده با حروف مخزن (با اولویت شکل مناسب خانه خالی بعدی)
           const typedChar = e.key;
-          const matchIndex = this.remainingTiles.findIndex(t => t.char === typedChar);
+          const emptyIdx = this.placedTiles.findIndex(t => t === null);
+          let matchIndex = -1;
+          if (emptyIdx !== -1 && this.currentShapedTiles && this.currentShapedTiles[emptyIdx]) {
+            const expectedDisplay = this.currentShapedTiles[emptyIdx].display;
+            matchIndex = this.remainingTiles.findIndex(t => t.char === typedChar && t.display === expectedDisplay);
+          }
+          if (matchIndex === -1) {
+            matchIndex = this.remainingTiles.findIndex(t => t.char === typedChar);
+          }
           if (matchIndex !== -1) {
             this.placeTile(this.remainingTiles[matchIndex].id);
           }
@@ -450,13 +541,15 @@ class WordGameApp {
     const pool = unsolved.length > 0 ? unsolved : this.availableWords;
     this.currentWord = pool[Math.floor(Math.random() * pool.length)];
 
-    // آماده‌سازی خانه‌ها و حروف
-    this.placedTiles = new Array(this.currentWord.tiles.length).fill(null);
+    // آماده‌سازی خانه‌ها و شکل صحیح حروف (اول، وسط، آخر)
+    this.currentShapedTiles = this.getShapedTiles(this.currentWord.tiles, this.currentWord.word);
+    this.placedTiles = new Array(this.currentShapedTiles.length).fill(null);
 
     // به هم ریختن حروف (Scramble)
-    const shuffled = [...this.currentWord.tiles].map((char, originalIndex) => ({
+    const shuffled = this.currentShapedTiles.map((item, originalIndex) => ({
       id: Math.random().toString(36).substring(2, 9),
-      char: char,
+      char: item.char,
+      display: item.display,
       originalIndex: originalIndex
     }));
 
@@ -489,7 +582,7 @@ class WordGameApp {
         if (tile) {
           return `
             <div class="word-slot filled bounce-in" data-index="${index}" title="لمس کن تا برگردد">
-              <span class="slot-letter">${tile.char}</span>
+              <span class="slot-letter">${tile.display}</span>
             </div>
           `;
         } else {
@@ -525,7 +618,7 @@ class WordGameApp {
     if (poolContainer) {
       poolContainer.innerHTML = this.remainingTiles.map(tile => `
         <button class="tile-btn pop-in" data-tile-id="${tile.id}" draggable="true">
-          <span class="tile-char">${tile.char}</span>
+          <span class="tile-char">${tile.display}</span>
         </button>
       `).join('');
 
@@ -584,12 +677,12 @@ class WordGameApp {
     this.renderBuilderUI();
   }
 
-  // بررسی درستی کلمه در حالت جورچین
+  // بررسی درستی کلمه در حالت جورچین (تطابق حرف و شکل درست غیرآخر/آخر)
   checkBuilderWord() {
-    const constructedWord = this.placedTiles.map(t => t.char).join('');
-    const targetWord = this.currentWord.tiles.join('');
+    const constructedDisplay = this.placedTiles.map(t => t.display).join('|');
+    const targetDisplay = this.currentShapedTiles.map(t => t.display).join('|');
 
-    if (constructedWord === targetWord) {
+    if (constructedDisplay === targetDisplay) {
       this.handleSuccess(this.currentWord);
     } else {
       window.soundEngine.playSoftError();
@@ -603,12 +696,12 @@ class WordGameApp {
 
   // کمک جادویی (راهنما)
   giveHint() {
-    if (!this.currentWord) return;
+    if (!this.currentWord || !this.currentShapedTiles) return;
 
     let targetIndex = -1;
-    for (let i = 0; i < this.currentWord.tiles.length; i++) {
-      const correctChar = this.currentWord.tiles[i];
-      if (!this.placedTiles[i] || this.placedTiles[i].char !== correctChar) {
+    for (let i = 0; i < this.currentShapedTiles.length; i++) {
+      const expectedDisplay = this.currentShapedTiles[i].display;
+      if (!this.placedTiles[i] || this.placedTiles[i].display !== expectedDisplay) {
         targetIndex = i;
         break;
       }
@@ -620,8 +713,8 @@ class WordGameApp {
       this.returnTileFromSlot(targetIndex);
     }
 
-    const expectedChar = this.currentWord.tiles[targetIndex];
-    const matchIndex = this.remainingTiles.findIndex(t => t.char === expectedChar);
+    const expectedDisplay = this.currentShapedTiles[targetIndex].display;
+    const matchIndex = this.remainingTiles.findIndex(t => t.display === expectedDisplay);
 
     if (matchIndex !== -1) {
       const [tile] = this.remainingTiles.splice(matchIndex, 1);
@@ -669,16 +762,21 @@ class WordGameApp {
     if (this.availableWords.length === 0) return;
 
     const word = this.availableWords[Math.floor(Math.random() * this.availableWords.length)];
-    const missingIdx = Math.floor(Math.random() * word.tiles.length);
-    const correctLetter = word.tiles[missingIdx];
+    const shapedTiles = this.getShapedTiles(word.tiles, word.word);
+    const missingIdx = Math.floor(Math.random() * shapedTiles.length);
+    const targetInfo = shapedTiles[missingIdx];
+    const correctDisplay = targetInfo.display;
 
-    const options = [correctLetter];
+    const options = [correctDisplay];
     const candidateTiles = new Set();
     ALL_LETTERS.forEach(l => {
       if (this.selectedLetterIds.has(l.id)) {
         const chars = Array.isArray(l.tileChars) ? l.tileChars : [l.id];
         chars.forEach(ch => {
-          if (ch && ch !== correctLetter) candidateTiles.add(ch);
+          if (ch && ch !== targetInfo.char) {
+            const shapedOpt = this.shapeSingleTile(ch, targetInfo.connectsPrev, targetInfo.connectsNext);
+            if (shapedOpt !== correctDisplay) candidateTiles.add(shapedOpt);
+          }
         });
       }
     });
@@ -692,8 +790,9 @@ class WordGameApp {
 
     this.missingGame = {
       word: word,
+      shapedTiles: shapedTiles,
       missingIndex: missingIdx,
-      correctLetter: correctLetter,
+      correctLetter: correctDisplay,
       options: options
     };
 
@@ -704,13 +803,13 @@ class WordGameApp {
     const container = document.getElementById('missing-game-container');
     if (!container || !this.missingGame.word) return;
 
-    const { word, missingIndex, options } = this.missingGame;
+    const { word, shapedTiles, missingIndex, options } = this.missingGame;
 
-    const tilesHtml = word.tiles.map((char, idx) => {
+    const tilesHtml = shapedTiles.map((item, idx) => {
       if (idx === missingIndex) {
         return `<div class="missing-slot empty-question">؟</div>`;
       } else {
-        return `<div class="missing-slot visible">${char}</div>`;
+        return `<div class="missing-slot visible">${item.display}</div>`;
       }
     }).join('');
 
@@ -777,9 +876,10 @@ class WordGameApp {
     if (this.sandboxTiles.length === 0) {
       workbench.innerHTML = `<span class="workbench-empty-tip">نشانه‌ها را از پایین انتخاب کن و روی میز بچین!</span>`;
     } else {
-      workbench.innerHTML = this.sandboxTiles.map((char, index) => `
+      const shapedSandbox = this.getShapedTiles(this.sandboxTiles);
+      workbench.innerHTML = shapedSandbox.map((item, index) => `
         <div class="sandbox-placed-tile pop-in" data-index="${index}" title="لمس کن تا برداشته شود">
-          ${char}
+          ${item.display}
         </div>
       `).join('');
 
