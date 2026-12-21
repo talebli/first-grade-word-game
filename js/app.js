@@ -187,7 +187,7 @@ class WordGameApp {
       { label: "تا درس ۱۰ (پ، گ)", maxLesson: 10 },
       { label: "تا درس ۱۱ (ف، خ)", maxLesson: 11 },
       { label: "تا درس ۱۲ (ق، ل)", maxLesson: 12 },
-      { label: "تا درس ۱۳ (ج، وِ استثنا)", maxLesson: 13 },
+      { label: "تا درس ۱۳ (ج، وُ استثنا)", maxLesson: 13 },
       { label: "تا درس ۱۴ (هـ، چ)", maxLesson: 14 },
       { label: "کل نشانه‌های ۱ (تا ۱۵: ژ، خوا)", maxLesson: 15 },
       { label: "تا درس ۱۶ (تشدید)", maxLesson: 16 },
